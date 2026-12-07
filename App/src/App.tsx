@@ -21,11 +21,6 @@ export default function App() {
   const income = useQuery(api.incomeStreams.listIncomeStreams);
   const [formOpen, setFormOpen] = useState(false);
 
-  const monthlyBudgetCents =
-    summary !== undefined && income !== undefined
-      ? income.totalMonthlyCents - summary.spentCents
-      : undefined;
-
   return (
     <>
       <header className="sticky top-0 z-10 bg-light dark:bg-dark p-4 border-b-2 border-slate-200 dark:border-slate-800">
@@ -37,7 +32,7 @@ export default function App() {
         </div>
       </header>
       <main className="mx-auto flex max-w-3xl flex-col gap-8 p-6">
-        <section className="grid gap-3 sm:grid-cols-3">
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <SummaryCard
             label="Spent this month"
             value={
@@ -47,13 +42,15 @@ export default function App() {
           <SummaryCard
             label="Monthly budget"
             value={
-              monthlyBudgetCents === undefined
-                ? "…"
-                : formatCents(monthlyBudgetCents)
+              summary === undefined ? "…" : formatCents(summary.budgetCents)
             }
-            negative={
-              monthlyBudgetCents !== undefined && monthlyBudgetCents < 0
+          />
+          <SummaryCard
+            label="Remaining"
+            value={
+              summary === undefined ? "…" : formatCents(summary.remainingCents)
             }
+            negative={summary !== undefined && summary.remainingCents < 0}
           />
           <SummaryCard
             label="Total monthly income"
@@ -64,10 +61,7 @@ export default function App() {
             }
           />
         </section>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          Monthly budget is total monthly income minus this month&apos;s
-          expenses.
-        </p>
+        <MonthlyBudgetForm month={month} />
         <div>
           <button
             type="button"
@@ -85,6 +79,71 @@ export default function App() {
         <IncomeSection />
       </main>
     </>
+  );
+}
+
+function MonthlyBudgetForm({ month }: { month: string }) {
+  const setMonthlyBudget = useMutation(api.expenses.setMonthlyBudget);
+  const [amount, setAmount] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amountCents = parseAmountToCents(amount);
+    if (amountCents === null) {
+      setError("Budget must be a positive number.");
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    try {
+      await setMonthlyBudget({ month, amountCents });
+      setAmount("");
+    } catch (caught) {
+      setError(errorMessage(caught, "Could not save the budget."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-md border-2 border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:flex-wrap sm:items-end"
+      onSubmit={(event) => {
+        void onSubmit(event);
+      }}
+      noValidate
+    >
+      <label className="flex flex-1 flex-col gap-1 text-sm">
+        Set monthly budget
+        <input
+          className="rounded-md border-2 border-slate-300 bg-light px-3 py-2 text-dark dark:border-slate-700 dark:bg-dark dark:text-light"
+          inputMode="decimal"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          placeholder="1000.00"
+          aria-describedby={error ? "budget-error" : undefined}
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={saving}
+        className="bg-dark dark:bg-light text-light dark:text-dark text-sm px-4 py-2 rounded-md border-2 disabled:opacity-60"
+      >
+        {saving ? "Saving…" : "Save Budget"}
+      </button>
+      {error ? (
+        <p
+          id="budget-error"
+          role="alert"
+          className="text-sm text-red-600 dark:text-red-400 sm:basis-full"
+        >
+          {error}
+        </p>
+      ) : null}
+    </form>
   );
 }
 

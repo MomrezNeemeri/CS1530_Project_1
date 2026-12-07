@@ -95,6 +95,40 @@ export const listExpenses = query({
   },
 });
 
+export function validateMonthlyBudgetInput(input: {
+  month: string;
+  amountCents: number;
+}): { month: string; amountCents: number } {
+  monthBounds(input.month);
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new ConvexError("Budget must be a positive number.");
+  }
+  return input;
+}
+
+// US7: Save one overall budget for the selected month. Saving again updates it.
+export const setMonthlyBudget = mutation({
+  args: {
+    month: v.string(),
+    amountCents: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const budget = validateMonthlyBudgetInput(args);
+    const existing = await ctx.db
+      .query("monthlyBudgets")
+      .withIndex("by_month", (q) => q.eq("month", budget.month))
+      .unique();
+
+    if (existing === null) {
+      await ctx.db.insert("monthlyBudgets", budget);
+    } else {
+      await ctx.db.patch("monthlyBudgets", existing._id, {
+        amountCents: budget.amountCents,
+      });
+    }
+  },
+});
+
 // Shared by addExpense and updateExpense so both follow the same rules (US2).
 // Returns the cleaned fields to save, or throws a ConvexError the form shows.
 export function validateExpenseInput(input: {
