@@ -14,7 +14,7 @@ The app is a single page that shows the current month at a glance:
 
 Below the summary are the expense list and the income list, where entries are added, edited, and deleted. Every change shows up in the lists and totals right away, without reloading the page.
 
-Not built yet: setting an overall or per-category budget, savings goals, and user accounts. The full backlog is in [user-stories.md](user-stories.md).
+Not built yet: setting an overall or per-category budget, savings goals, and user accounts. The full backlog is in [docs/user-stories.md](docs/user-stories.md).
 
 ## Tech stack
 
@@ -27,7 +27,7 @@ Not built yet: setting an overall or per-category budget, savings goals, and use
 | Linting | ESLint |
 | Continuous integration | GitHub Actions |
 
-Planned in the design but not part of the current build: Convex Auth for sign-in, an AI assistant (Claude/Gemini through AWS Bedrock), and hosting on Vercel and Convex Cloud. See the diagrams in [architecture figs](architecture%20figs).
+Planned in the design but not part of the current build: Convex Auth for sign-in, an AI assistant (Claude/Gemini through AWS Bedrock), and hosting on Vercel and Convex Cloud. See the diagrams in [docs/architecture](docs/architecture).
 
 ## Install and run
 
@@ -89,9 +89,12 @@ App/                  the application
   src/                React frontend (pages, forms, money helpers, unit tests)
   convex/             Convex backend (database schema, queries, mutations)
 .github/workflows/    CI pipeline
-architecture figs/    subsystem and deployment diagrams
-sprints/              sprint documents
-user-stories.md       product backlog
+docs/
+  architecture/       subsystem and deployment diagrams
+  sprints/            sprint documents
+  user-stories.md     product backlog
+scripts/
+  stories_to_github.py  creates GitHub issues from the user stories
 ```
 
 ## Development workflow

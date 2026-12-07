@@ -93,7 +93,7 @@ def create(repo, title, text, issue_labels):
 
 def main():
     parser = argparse.ArgumentParser(description="Create GitHub issues from user-stories.md")
-    parser.add_argument("file", nargs="?", default="user-stories.md")
+    parser.add_argument("file", nargs="?", default="docs/user-stories.md")
     parser.add_argument("--check", action="store_true", help="only check the file")
     parser.add_argument("--preview", action="store_true", help="show what would be created")
     parser.add_argument("--repo", help="owner/repo (default: the repository in this folder)")
