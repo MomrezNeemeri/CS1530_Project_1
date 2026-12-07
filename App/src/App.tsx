@@ -18,7 +18,13 @@ import { EditExpenseForm, type Expense } from "./EditExpenseForm";
 export default function App() {
   const month = currentMonth();
   const summary = useQuery(api.expenses.listExpenses, { month });
+  const income = useQuery(api.incomeStreams.listIncomeStreams);
   const [formOpen, setFormOpen] = useState(false);
+
+  const monthlyBudgetCents =
+    summary !== undefined && income !== undefined
+      ? income.totalMonthlyCents - summary.spentCents
+      : undefined;
 
   return (
     <>
@@ -41,24 +47,26 @@ export default function App() {
           <SummaryCard
             label="Monthly budget"
             value={
-              summary === undefined ? "…" : formatCents(summary.budgetCents)
+              monthlyBudgetCents === undefined
+                ? "…"
+                : formatCents(monthlyBudgetCents)
+            }
+            negative={
+              monthlyBudgetCents !== undefined && monthlyBudgetCents < 0
             }
           />
           <SummaryCard
-            label="Remaining"
+            label="Total monthly income"
             value={
-              summary === undefined
+              income === undefined
                 ? "…"
-                : formatCents(summary.remainingCents)
-            }
-            negative={
-              summary !== undefined && summary.remainingCents < 0
+                : formatCents(income.totalMonthlyCents)
             }
           />
         </section>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Remaining budget is this month&apos;s budget minus this month&apos;s
-          expenses. Until a budget is set, the budget is $0.00.
+          Monthly budget is total monthly income minus this month&apos;s
+          expenses.
         </p>
         <div>
           <button
