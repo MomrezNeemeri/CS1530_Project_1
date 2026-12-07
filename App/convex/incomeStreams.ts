@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { frequencyValidator, toMonthlyCents } from "./incomeFrequency";
 
@@ -18,6 +19,31 @@ function validateIncomeFields(name: string, amountCents: number): string {
   return trimmedName;
 }
 
+// Derives each stream's monthly equivalent and the combined monthly total.
+export function summarizeIncomeStreams<
+  T extends {
+    _id: Id<"incomeStreams">;
+    name: string;
+    amountCents: number;
+    frequency: Doc<"incomeStreams">["frequency"];
+  },
+>(streams: ReadonlyArray<T>) {
+  const withMonthly = streams.map((stream) => ({
+    _id: stream._id,
+    name: stream.name,
+    amountCents: stream.amountCents,
+    frequency: stream.frequency,
+    monthlyCents: toMonthlyCents(stream.amountCents, stream.frequency),
+  }));
+
+  let totalMonthlyCents = 0;
+  for (const stream of withMonthly) {
+    totalMonthlyCents += stream.monthlyCents;
+  }
+
+  return { totalMonthlyCents, streams: withMonthly };
+}
+
 export const listIncomeStreams = query({
   args: {},
   handler: async (ctx) => {
@@ -26,20 +52,7 @@ export const listIncomeStreams = query({
       .order("desc")
       .take(MAX_INCOME_STREAMS);
 
-    const withMonthly = streams.map((stream) => ({
-      _id: stream._id,
-      name: stream.name,
-      amountCents: stream.amountCents,
-      frequency: stream.frequency,
-      monthlyCents: toMonthlyCents(stream.amountCents, stream.frequency),
-    }));
-
-    let totalMonthlyCents = 0;
-    for (const stream of withMonthly) {
-      totalMonthlyCents += stream.monthlyCents;
-    }
-
-    return { totalMonthlyCents, streams: withMonthly };
+    return summarizeIncomeStreams(streams);
   },
 });
 
@@ -77,5 +90,36 @@ export const updateIncomeStream = mutation({
       amountCents: args.amountCents,
       frequency: args.frequency,
     });
+  },
+});
+
+// Shared helper for US6: ensures the stream exists before deleting so
+// listIncomeStreams can reactively recalculate total monthly income.
+export async function removeIncomeStream(
+  db: {
+    get: (
+      table: "incomeStreams",
+      id: Id<"incomeStreams">,
+    ) => Promise<Doc<"incomeStreams"> | null>;
+    delete: (
+      table: "incomeStreams",
+      id: Id<"incomeStreams">,
+    ) => Promise<void>;
+  },
+  id: Id<"incomeStreams">,
+): Promise<void> {
+  const existing = await db.get("incomeStreams", id);
+  if (existing === null) {
+    throw new ConvexError("Income stream not found.");
+  }
+  await db.delete("incomeStreams", id);
+}
+
+export const deleteIncomeStream = mutation({
+  args: {
+    id: v.id("incomeStreams"),
+  },
+  handler: async (ctx, args) => {
+    await removeIncomeStream(ctx.db, args.id);
   },
 });

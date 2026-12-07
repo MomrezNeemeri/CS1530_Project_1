@@ -205,8 +205,34 @@ function IncomeForm({
 
 function IncomeList({ streams }: { streams: IncomeStream[] | undefined }) {
   const updateIncomeStream = useMutation(api.incomeStreams.updateIncomeStream);
+  const deleteIncomeStream = useMutation(api.incomeStreams.deleteIncomeStream);
   // The stream currently being edited, if any. Only one at a time.
   const [editingId, setEditingId] = useState<Id<"incomeStreams"> | null>(null);
+  const [deletingId, setDeletingId] = useState<Id<"incomeStreams"> | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function onDelete(stream: IncomeStream) {
+    if (
+      deletingId !== null ||
+      !window.confirm(
+        `Delete ${stream.name} (${formatCents(stream.amountCents)} ${FREQUENCY_LABELS[stream.frequency].toLowerCase()})?`,
+      )
+    ) {
+      return;
+    }
+
+    setDeletingId(stream._id);
+    setDeleteError(null);
+    try {
+      await deleteIncomeStream({ id: stream._id });
+    } catch (caught) {
+      setDeleteError(
+        errorMessage(caught, "Could not delete the income stream."),
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   if (streams === undefined) {
     return <p>Loading income…</p>;
@@ -219,50 +245,71 @@ function IncomeList({ streams }: { streams: IncomeStream[] | undefined }) {
     );
   }
   return (
-    <ul className="flex flex-col gap-2">
-      {streams.map((stream) =>
-        stream._id === editingId ? (
-          <li key={stream._id}>
-            <IncomeForm
-              title="Edit Income"
-              submitLabel="Save"
-              errorId="income-edit-error"
-              initial={stream}
-              onSave={async (values) => {
-                await updateIncomeStream({ id: stream._id, ...values });
-                setEditingId(null);
-              }}
-              onCancel={() => setEditingId(null)}
-            />
-          </li>
-        ) : (
-          <li
-            key={stream._id}
-            className="flex items-start justify-between gap-4 rounded-md border-2 border-slate-200 px-4 py-3 dark:border-slate-800"
-          >
-            <div>
-              <p className="font-bold">{stream.name}</p>
-              <p className={MUTED_TEXT_CLASS}>
-                {formatCents(stream.amountCents)}{" "}
-                {FREQUENCY_LABELS[stream.frequency].toLowerCase()}
-              </p>
-            </div>
-            <div className="flex items-center gap-4">
-              <p className="font-bold">
-                {formatCents(stream.monthlyCents)} / month
-              </p>
-              <button
-                type="button"
-                className={SECONDARY_BUTTON_CLASS}
-                aria-label={`Edit ${stream.name}`}
-                onClick={() => setEditingId(stream._id)}
-              >
-                Edit
-              </button>
-            </div>
-          </li>
-        ),
-      )}
-    </ul>
+    <>
+      {deleteError ? (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {deleteError}
+        </p>
+      ) : null}
+      <ul className="flex flex-col gap-2">
+        {streams.map((stream) =>
+          stream._id === editingId ? (
+            <li key={stream._id}>
+              <IncomeForm
+                title="Edit Income"
+                submitLabel="Save"
+                errorId="income-edit-error"
+                initial={stream}
+                onSave={async (values) => {
+                  await updateIncomeStream({ id: stream._id, ...values });
+                  setEditingId(null);
+                }}
+                onCancel={() => setEditingId(null)}
+              />
+            </li>
+          ) : (
+            <li
+              key={stream._id}
+              className="flex items-start justify-between gap-4 rounded-md border-2 border-slate-200 px-4 py-3 dark:border-slate-800"
+            >
+              <div>
+                <p className="font-bold">{stream.name}</p>
+                <p className={MUTED_TEXT_CLASS}>
+                  {formatCents(stream.amountCents)}{" "}
+                  {FREQUENCY_LABELS[stream.frequency].toLowerCase()}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-2">
+                <p className="font-bold">
+                  {formatCents(stream.monthlyCents)} / month
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={deletingId !== null}
+                    className={SECONDARY_BUTTON_CLASS}
+                    aria-label={`Edit ${stream.name}`}
+                    onClick={() => setEditingId(stream._id)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId !== null}
+                    className={BUTTON_CLASS}
+                    aria-label={`Delete ${stream.name}`}
+                    onClick={() => {
+                      void onDelete(stream);
+                    }}
+                  >
+                    {deletingId === stream._id ? "Deleting…" : "Delete"}
+                  </button>
+                </div>
+              </div>
+            </li>
+          ),
+        )}
+      </ul>
+    </>
   );
 }
